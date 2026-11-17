@@ -18,9 +18,9 @@ vi.mock('../src/lib/firebase', () => ({ db: {} }))
 import {
   entryFromTemplate,
   materializedEntryId,
+  orderByCharge,
   pendingTemplates,
 } from '../src/lib/recurring'
-import { groupByCategory } from '../src/hooks/useEntries'
 
 const template = (overrides = {}) => ({
   id: 't1',
@@ -322,30 +322,51 @@ describe('חיוב שאינו חודשי', () => {
 })
 
 describe('סדר השורות בכרטיס', () => {
-  const row = (id, category, recurringId) => ({ id, category, name: id, recurringId })
+  const row = (id, recurringId) => ({ id, name: id, recurringId })
+  const due = (id, dueDay) => ({ id, dueDay })
 
   /**
    * שכר דירה נפל באמצע הרשימה כי הסדר הגיע ממזהה המסמך, כלומר מהשם.
    * מה שהחודש כבר מחויב בו עומד למעלה, ומה שהוקלד ביד אחריו.
    */
-  it('חיוב מתבנית עולה לראש הקטגוריה', () => {
-    const { fixed } = groupByCategory([
-      row('ארנונה', 'fixed'),
-      row('שכר דירה', 'fixed', 'r1'),
-      row('תיקון דוד', 'fixed'),
-      row('ביטוח', 'fixed', 'r2'),
+  it('חיוב מתבנית עולה לראש הרשימה', () => {
+    const ordered = orderByCharge([
+      row('ארנונה'), row('שכר דירה', 'r1'), row('תיקון דוד'), row('ביטוח', 'r2'),
     ])
-    expect(fixed.map((entry) => entry.id)).toEqual(['שכר דירה', 'ביטוח', 'ארנונה', 'תיקון דוד'])
+    expect(ordered.map((entry) => entry.id))
+      .toEqual(['שכר דירה', 'ביטוח', 'ארנונה', 'תיקון דוד'])
+  })
+
+  /** היום שבו הכסף יוצא הוא הסדר שבו החודש באמת קורה */
+  it('הקבועות מסודרות לפי היום בחודש ולא לפי השם', () => {
+    const ordered = orderByCharge(
+      [row('אינטרנט', 'r1'), row('שכר דירה', 'r2'), row('ביטוח', 'r3')],
+      [due('r1', 10), due('r2', 1), due('r3', 5)],
+    )
+    expect(ordered.map((entry) => entry.id)).toEqual(['שכר דירה', 'ביטוח', 'אינטרנט'])
+  })
+
+  it('חיוב בלי יום נקוב יושב אחרי אלה שיש להם', () => {
+    const ordered = orderByCharge(
+      [row('בלי יום', 'r1'), row('עם יום', 'r2')],
+      [due('r2', 15)],
+    )
+    expect(ordered.map((entry) => entry.id)).toEqual(['עם יום', 'בלי יום'])
+  })
+
+  it('בלי תבניות הסדר עדיין קבועות קודם', () => {
+    const ordered = orderByCharge([row('א'), row('ב', 'r1')])
+    expect(ordered.map((entry) => entry.id)).toEqual(['ב', 'א'])
   })
 
   it('בתוך כל קבוצה הסדר נשאר כשהיה', () => {
-    const { leisure } = groupByCategory([
-      row('ב', 'leisure'), row('א', 'leisure'), row('ג', 'leisure'),
-    ])
-    expect(leisure.map((entry) => entry.id)).toEqual(['ב', 'א', 'ג'])
+    const ordered = orderByCharge([row('ב'), row('א'), row('ג')])
+    expect(ordered.map((entry) => entry.id)).toEqual(['ב', 'א', 'ג'])
   })
 
-  it('קטגוריה שאינה מוכרת אינה מפילה את החישוב', () => {
-    expect(groupByCategory([row('x', 'שטויות')]).fixed).toEqual([])
+  it('הרשימה המקורית אינה משתנה', () => {
+    const list = [row('א'), row('ב', 'r1')]
+    orderByCharge(list)
+    expect(list.map((entry) => entry.id)).toEqual(['א', 'ב'])
   })
 })

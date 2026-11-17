@@ -244,3 +244,33 @@ export function upcomingCharge(entries = [], templates = []) {
     left: sum(income) - sum(spending),
   }
 }
+
+/**
+ * סדר השורות בכרטיס: מה שמחויב מעצמו קודם, ולפי היום בחודש.
+ *
+ * הסדר הטבעי של הרשומות הוא לפי מזהה המסמך, כלומר לפי השם, ושכר
+ * דירה נפל בין קנייה בסופר לתיקון דוד. בכרטיס הקבועות יושבים שני
+ * דברים שונים: מה שהחודש כבר מחויב בו בלי שאיש נגע, ומה שבאמת
+ * הוצאנו והקלדנו. הראשון למעלה.
+ *
+ * ובתוך הקבועות לפי היום שבו הכסף יוצא ולא לפי האלף בית, כי זה
+ * הסדר שבו החודש באמת קורה. היום נשמר על התבנית ולא על השורה,
+ * ולכן הוא נקרא מהתבניות; חיוב בלי יום נקוב יושב אחרי אלה שיש להם.
+ *
+ * מיון יציב, ולכן שורות שוות ערך נשארות בסדר שהגיעו בו.
+ */
+export function orderByCharge(entries = [], templates = []) {
+  const dueDay = new Map(templates.map((template) => [template.id, Number(template.dueDay) || 0]))
+  const rank = (entry) => {
+    if (!entry.recurringId) return [1, 0]
+    return [0, dueDay.get(entry.recurringId) || LAST_DAY]
+  }
+  return [...entries].sort((a, b) => {
+    const [groupA, dayA] = rank(a)
+    const [groupB, dayB] = rank(b)
+    return groupA - groupB || dayA - dayB
+  })
+}
+
+/** אחרי כל יום אפשרי בחודש: מקומו של חיוב שלא נקבע לו יום. */
+const LAST_DAY = 99

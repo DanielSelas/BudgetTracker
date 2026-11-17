@@ -25,7 +25,7 @@ import Sheet from './Sheet'
 import InvitePanel from './InvitePanel'
 import { useEntries, entryActions } from '../hooks/useEntries'
 import { useRecurring } from '../hooks/useRecurring'
-import { createTemplate, endingSoon, skipMonth, upcomingCharge } from '../lib/recurring'
+import { createTemplate, endingSoon, skipMonth, upcomingCharge, orderByCharge } from '../lib/recurring'
 import {
   CATEGORIES, activeMonth, isMonthClosed, monthOutlook, planFor, summarizeMonth, todayDate,
 } from '../lib/model'
@@ -115,6 +115,13 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
     budgetId, month, uid, entries, entriesLoaded: !loading,
   })
   const ending = useMemo(() => endingSoon(templates, month), [templates, month])
+
+  // הסדר בכרטיס נקבע כאן ולא בשליפה, כי הוא נשען על היום בחודש
+  // שנשמר על התבנית. התבניות נטענות אחרי הרשומות, ולכן הסדר מתייצב
+  // ברגע שהן מגיעות
+  const cards = useMemo(() => Object.fromEntries(
+    Object.entries(byCategory).map(([category, list]) => [category, orderByCharge(list, templates)]),
+  ), [byCategory, templates])
   const sectorRules = useSectorRules(budgetId)
   const [showCapacity, setShowCapacity] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -274,7 +281,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
             {!isPast && (
               <MonthOutlook
                 outlook={monthOutlook(summary, {
-                  incomeCount: byCategory.income.length,
+                  incomeCount: cards.income.length,
                   memberCount: members.sorted.length,
                 })}
               />
@@ -311,7 +318,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
               <CategoryCard
                 key={category}
                 category={category}
-                entries={byCategory[category]}
+                entries={cards[category]}
                 group={summary.groups[CATEGORIES[category].budgetGroup]}
                 authorOf={shared ? members.get : null}
                 actions={actions}
@@ -323,7 +330,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
             <UnplannedCard
               summary={summary}
               onDeposit={(amount) => openSheet('fund', '', amount, true)}
-              entries={byCategory.unplanned}
+              entries={cards.unplanned}
               authorOf={shared ? members.get : null}
               actions={actions}
               onStopRecurring={setPendingStop}
@@ -452,7 +459,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
       {showIncome && (
         <IncomeSheet
           month={month}
-          entries={byCategory.income}
+          entries={cards.income}
           authorOf={shared ? members.get : null}
           actions={actions}
           onAdd={() => { setShowIncome(false); openSheet('income') }}

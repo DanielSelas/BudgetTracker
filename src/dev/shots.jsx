@@ -5,7 +5,7 @@ import Welcome from '../components/Welcome'
 import ProfileSheet from '../components/ProfileSheet'
 import { AuthContext } from '../context/AuthContext'
 import BackToBudgets from '../components/BackToBudgets'
-import { upcomingCharge } from '../lib/recurring'
+import { orderByCharge, upcomingCharge } from '../lib/recurring'
 import UpcomingCharges from '../components/UpcomingCharges'
 import Commitments from '../components/Commitments'
 import ImportSheet from '../components/ImportSheet'
@@ -56,13 +56,19 @@ const entries = [
 const templates = [
   { id: 'r2', active: true, offCard: true, dueDay: 1, name: 'שכר דירה', actualAmount: 5200 },
   { id: 'r1', active: true, category: 'income', dueDay: 10, name: 'משכורת דניאל', actualAmount: 14200 },
+  // יום בחודש גם לחשמל, כדי שהצילום יראה את הסדר לפי יום החיוב
+  { id: 'r6', active: true, dueDay: 12, name: 'חשמל, מים, אינטרנט', actualAmount: 850 },
+  { id: 'r5', active: true, category: 'income', dueDay: 1, name: 'משכורת נועה', actualAmount: 10400 },
 ]
 const summary = {
   ...summarizeMonth(entries, { fixedBase: 20000 }),
   upcoming: upcomingCharge(entries, templates),
 }
-// דרך אותה פונקציה כמו באפליקציה, אחרת הצילום מראה סדר אחר מהמסך
-const byCategory = groupByCategory(entries)
+// דרך אותן פונקציות כמו באפליקציה, אחרת הצילום מראה סדר אחר מהמסך
+const grouped = groupByCategory(entries)
+const byCategory = Object.fromEntries(
+  Object.entries(grouped).map(([category, list]) => [category, orderByCharge(list, templates)]),
+)
 // אותו סדר כמו ב-MonthView: הכנסה אינה כרטיס קטגוריה
 const ORDER = ['fixed', 'leisure', 'fund']
 

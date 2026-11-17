@@ -933,6 +933,17 @@ button:disabled {
   color: var(--color-neutral-600);
 }
 
+/* הכותרת שמפרידה בין החיובים הקבועים למה שהוקלד החודש. קו ושתי
+   מילים, כי היא מסמנת גבול ואינה כותרת של רשימה חדשה */
+.list-caption {
+  margin-top: 6px;
+  padding: 10px 0 2px;
+  border-top: 1px solid var(--color-divider);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--color-neutral-600);
+}
+
 /* שורת הסך הכל במגירה: אותו מבנה של שם מימין וסכום משמאל כמו
    בשורות עצמן, כדי שהיא תיקרא כסיכום שלהן ולא כשורה נוספת */
 .sheet-total {

@@ -7,22 +7,13 @@ import { CATEGORIES, todayDate } from '../lib/model'
 import { useRetry } from './useRetry'
 
 /**
- * הרשומות לפי קטגוריה, כשחיוב שנולד מתבנית עולה לראש שלה.
- *
- * בקבועות זה ההבדל בין שתי רשימות שונות באותו כרטיס: שכר דירה,
- * ארנונה וביטוח הם מה שהחודש כבר מחויב בו בלי שאיש נגע, ומה שהוקלד
- * ביד החודש הוא מה שבאמת קרה. בלי זה הסדר היה לפי מזהה המסמך,
- * כלומר לפי השם, ושכר הדירה נפל באמצע הרשימה.
- *
- * מיון יציב, ולכן בתוך כל אחת משתי הקבוצות הסדר נשאר כשהיה.
+ * הרשומות לפי קטגוריה. הסדר בתוך כל קטגוריה נקבע ב-orderByCharge,
+ * שצריך גם את התבניות ולכן יושב אצל מי שכבר טען אותן.
  */
 export function groupByCategory(entries = []) {
   const grouped = { income: [], fixed: [], leisure: [], fund: [], unplanned: [] }
   for (const entry of entries) {
     if (grouped[entry.category]) grouped[entry.category].push(entry)
-  }
-  for (const list of Object.values(grouped)) {
-    list.sort((a, b) => Boolean(b.recurringId) - Boolean(a.recurringId))
   }
   return grouped
 }
