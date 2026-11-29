@@ -1285,3 +1285,163 @@ describe('אסימון הקליטה', () => {
     )
   })
 })
+
+/**
+ * מה שביקורת האבטחה מצאה פתוח.
+ *
+ * כל בדיקה כאן נכשלת מול הכללים שהיו לפני התיקון, וזו כל הסיבה
+ * שהיא קיימת: היא מתארת תקיפה שעבדה, ולא התנהגות שנראתה נכונה.
+ */
+describe('ביקורת: ניצול הזמנה', () => {
+  async function seedCode(code, data = {}) {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'invites', code), {
+        budgetId: BUDGET,
+        createdBy: OWNER,
+        active: true,
+        expiresAt: future(),
+        ...data,
+      })
+    })
+  }
+
+  /** ההצטרפות כפי שהלקוח מבצע אותה: חברות, מצביע וכיבוי בכתיבה אחת. */
+  function joinBatch(db, uid, code, overrides = {}) {
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', BUDGET, 'members', uid), {
+      uid, role: 'member', inviteCode: code, ...overrides,
+    })
+    batch.set(doc(db, 'users', uid, 'memberships', BUDGET), { budgetId: BUDGET })
+    batch.update(doc(db, 'invites', code), { active: false, usedBy: uid })
+    return batch.commit()
+  }
+
+  it('הצטרפות שאינה מכבה את הקוד נדחית', async () => {
+    await seedCode('UNBURNED')
+    // בלי הכיבוי הקוד נשאר פעיל, וזה מה שהפך אותו לרב פעמי
+    await assertFails(
+      setDoc(doc(as(PARTNER), 'budgets', BUDGET, 'members', PARTNER), {
+        uid: PARTNER, role: 'member', inviteCode: 'UNBURNED',
+      }),
+    )
+  })
+
+  it('הצטרפות שמכבה את הקוד על שם מישהו אחר נדחית', async () => {
+    await seedCode('WRONGUSER')
+    const db = as(PARTNER)
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', BUDGET, 'members', PARTNER), {
+      uid: PARTNER, role: 'member', inviteCode: 'WRONGUSER',
+    })
+    batch.update(doc(db, 'invites', 'WRONGUSER'), { active: false, usedBy: STRANGER })
+    await assertFails(batch.commit())
+  })
+
+  it('קוד אחד מצרף אדם אחד, והשני נחסם', async () => {
+    await seedCode('ONCEONLY')
+    await assertSucceeds(joinBatch(as(PARTNER), PARTNER, 'ONCEONLY'))
+    await assertFails(joinBatch(as(STRANGER), STRANGER, 'ONCEONLY'))
+  })
+
+  it('אי אפשר להצטרף בתפקיד בעלים', async () => {
+    await seedCode('ROLECODE')
+    await assertFails(joinBatch(as(PARTNER), PARTNER, 'ROLECODE', { role: 'owner' }))
+  })
+
+  it('זר אינו מכבה הזמנה של אחרים', async () => {
+    await seedCode('NOTYOURS')
+    await assertFails(updateDoc(doc(as(STRANGER), 'invites', 'NOTYOURS'), { active: false }))
+  })
+
+  it('מי שיצר את ההזמנה מבטל אותה', async () => {
+    await seedCode('MYCODE')
+    await assertSucceeds(updateDoc(doc(as(OWNER), 'invites', 'MYCODE'), { active: false }))
+  })
+
+  it('הכיבוי אינו מקום לשדות חופשיים', async () => {
+    await seedCode('JUNKCODE')
+    const db = as(PARTNER)
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', BUDGET, 'members', PARTNER), {
+      uid: PARTNER, role: 'member', inviteCode: 'JUNKCODE',
+    })
+    batch.update(doc(db, 'invites', 'JUNKCODE'), {
+      active: false, usedBy: PARTNER, junk: 'ד'.repeat(1000),
+    })
+    await assertFails(batch.commit())
+  })
+})
+
+describe('ביקורת: תוקף ההזמנה', () => {
+  it('שבוע מתקבל', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(OWNER), 'invites', 'WEEKCODE'), {
+        budgetId: BUDGET,
+        createdBy: OWNER,
+        active: true,
+        expiresAt: Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      }),
+    )
+  })
+
+  it('תוקף רחוק נדחה, אחרת קוד אחד הוא דלת פתוחה לתמיד', async () => {
+    await assertFails(
+      setDoc(doc(as(OWNER), 'invites', 'FOREVER'), {
+        budgetId: BUDGET,
+        createdBy: OWNER,
+        active: true,
+        expiresAt: Timestamp.fromMillis(Date.now() + 100 * 365 * 24 * 60 * 60 * 1000),
+      }),
+    )
+  })
+})
+
+describe('ביקורת: מסמך החבר של הבעלים', () => {
+  it('הבעלים יוצר את עצמו כבעלים', async () => {
+    const db = as(STRANGER)
+    await assertSucceeds(
+      setDoc(doc(db, 'budgets', 'mine'), { name: 'שלי', ownerUid: STRANGER, type: 'household' }),
+    )
+    await assertSucceeds(
+      setDoc(doc(db, 'budgets', 'mine', 'members', STRANGER), { uid: STRANGER, role: 'owner' }),
+    )
+  })
+
+  it('תפקיד שאינו תואם את דרך ההצטרפות נדחה', async () => {
+    const db = as(STRANGER)
+    await assertSucceeds(
+      setDoc(doc(db, 'budgets', 'mine2'), { name: 'שלי', ownerUid: STRANGER, type: 'household' }),
+    )
+    await assertFails(
+      setDoc(doc(db, 'budgets', 'mine2', 'members', STRANGER), { uid: STRANGER, role: 'member' }),
+    )
+  })
+})
+
+describe('ביקורת: שם התקציב בעדכון', () => {
+  it('שם ארוך נדחה גם בעדכון, לא רק ביצירה', async () => {
+    await assertFails(
+      updateDoc(doc(as(OWNER), 'budgets', BUDGET), { name: 'ב'.repeat(5000) }),
+    )
+  })
+
+  it('שם ריק נדחה', async () => {
+    await assertFails(updateDoc(doc(as(OWNER), 'budgets', BUDGET), { name: '' }))
+  })
+
+  it('שינוי שם תקין עובר', async () => {
+    await assertSucceeds(updateDoc(doc(as(OWNER), 'budgets', BUDGET), { name: 'משפחתי החדש' }))
+  })
+
+  it('עדכון שאינו נוגע בשם אינו נבדק עליו', async () => {
+    // תקציב ותיק עם שם שאינו עומד בכלל של היום. עדכון של שדה אחר
+    // חייב להמשיך לעבוד, אחרת הכלל נועל את התקציב לנצח
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'budgets', 'legacy'), {
+        name: 'ב'.repeat(300), ownerUid: OWNER, type: 'household',
+      })
+      await setDoc(doc(context.firestore(), 'budgets', 'legacy', 'members', OWNER), { uid: OWNER })
+    })
+    await assertSucceeds(updateDoc(doc(as(OWNER), 'budgets', 'legacy'), { billingDay: 10 }))
+  })
+})

@@ -54,6 +54,12 @@ service cloud.firestore {
         || (data.groupNames is list && data.groupNames.size() <= 30);
     }
 
+    // שם התקציב. נבדק ביצירה מאז ומתמיד, ובעדכון לא נבדק כלל, כך
+    // שחבר יכול היה לכתוב שם של מגה-בייט למסמך המשותף
+    function validName(name) {
+      return name is string && name.size() > 0 && name.size() <= 60;
+    }
+
     function validBaseAmount(data) {
       return !('baseAmount' in data)
         || (data.baseAmount is number && data.baseAmount >= 0);
@@ -103,14 +109,28 @@ service cloud.firestore {
         && request.time < invite.expiresAt;
     }
 
+    /**
+     * ניצול חד פעמי, ובאותה כתיבה.
+     *
+     * קודם נבדק רק שההזמנה פעילה, והכיבוי היה כתיבה נפרדת של הלקוח.
+     * מי שהצטרף ישירות וללא הכיבוי השאיר קוד פעיל לשבוע, וכל מספר
+     * חשבונות יכלו להיכנס איתו בלי שום סימן במסך.
+     *
+     * getAfter קורא את המצב שאחרי הכתיבה כולה, ולכן הוא מחייב שהכיבוי
+     * יהיה באותה אצווה. זה מה שהלקוח עושה ממילא ב-joinBudgetWithInvite,
+     * והאכיפה כאן היא מה שהופך את זה מנוהג לכלל.
+     */
+    function inviteBurned(code) {
+      let after = getAfter(/databases/$(database)/documents/invites/$(code)).data;
+      return after.active == false && after.usedBy == request.auth.uid;
+    }
+
     match /budgets/{budgetId} {
       allow read: if isMember(budgetId);
 
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0
-        && request.resource.data.name.size() <= 60
+        && validName(request.resource.data.name)
         && request.resource.data.type in ['household', 'trip', 'goal']
         && validBillingDay(request.resource.data)
         && validBaseAmount(request.resource.data)
@@ -140,7 +160,11 @@ service cloud.firestore {
         && validPlanHistory(request.resource.data)
         && request.resource.data.ownerUid == resource.data.ownerUid
         && request.resource.data.get('type', 'household')
-           == resource.data.get('type', 'household');
+           == resource.data.get('type', 'household')
+        // השם נבדק רק כשהעדכון נוגע בו. בדיקה על המסמך כולו הייתה
+        // נועלת לנצח תקציב ותיק שהשם שלו אינו עומד בכלל של היום
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['name'])
+            || validName(request.resource.data.name));
 
       allow delete: if isOwner(budgetId);
 
@@ -280,13 +304,17 @@ service cloud.firestore {
       match /members/{uid} {
         allow read: if isMember(budgetId);
 
-        // מצטרפים רק את עצמכם: או כיוצר התקציב, או עם קוד הזמנה תקף
+        // מצטרפים רק את עצמכם: או כיוצר התקציב, או עם קוד הזמנה תקף.
+        // התפקיד נגזר מהדרך ולא נבחר: הכלל שחוסם שינוי תפקיד בעדכון
+        // היה חסר משמעות כל עוד היצירה עצמה קיבלה כל ערך
         allow create: if signedIn()
           && uid == request.auth.uid
           && request.resource.data.uid == request.auth.uid
           && (
-            isOwner(budgetId)
-            || validInvite(request.resource.data.inviteCode, budgetId)
+            (isOwner(budgetId) && request.resource.data.role == 'owner')
+            || (request.resource.data.role == 'member'
+                && validInvite(request.resource.data.inviteCode, budgetId)
+                && inviteBurned(request.resource.data.inviteCode))
           );
 
         // עזיבה עצמית, או הסרה בידי הבעלים. הבעלים יכול להסיר גם את
@@ -351,14 +379,37 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.active == true
         && request.resource.data.expiresAt is timestamp
-        && request.resource.data.expiresAt > request.time;
+        && request.resource.data.expiresAt > request.time
+        // ותקרה מלמעלה. הלקוח כותב שבוע, אבל הכללים הם ההגנה ולא
+        // הלקוח: בלי התקרה קוד אחד הוא דלת פתוחה לתמיד. שמונה ימים
+        // ולא שבעה, כי התוקף נגזר מהשעון של הדפדפן ולא מהשרת
+        && request.resource.data.expiresAt < request.time + duration.value(8, 'd');
 
-      // ניצול חד-פעמי: רק כיבוי ההזמנה, או ביטול בידי מי שיצר אותה
+      /**
+       * כיבוי בלבד, ורק בידי מי שזה עניינו.
+       *
+       * קודם כל מחובר יכול היה לכבות כל הזמנה שהכיר את הקוד שלה.
+       * זה הרג הצטרפות לגיטימית, ובעיקר שימש לכיסוי עקבות: להצטרף
+       * בלי לכבות, ואחר כך לכבות, כך שהשותף מקבל "נוצל" ומי שהזמין
+       * סתם מייצר קוד חדש בלי לחשוד.
+       *
+       * השדות מוגבלים לשלושה: הכיבוי אינו מקום לכתוב בו דברים אחרים
+       * על מסמך שהוא ממילא קריא לכל מי שמחזיק בקוד.
+       */
       allow update: if signedIn()
         && resource.data.active == true
         && request.resource.data.active == false
-        && request.resource.data.budgetId == resource.data.budgetId
-        && request.resource.data.expiresAt == resource.data.expiresAt;
+        && request.resource.data.diff(resource.data).affectedKeys()
+           .hasOnly(['active', 'usedBy', 'usedAt'])
+        && (
+          // ביטול בידי מי שיצר את ההזמנה
+          resource.data.createdBy == request.auth.uid
+          // או הניצול עצמו, באותה אצווה שמצרפת את מי שניצל
+          || (request.resource.data.usedBy == request.auth.uid
+              && !exists(/databases/$(database)/documents/budgets/$(resource.data.budgetId)/members/$(request.auth.uid))
+              && getAfter(/databases/$(database)/documents/budgets/$(resource.data.budgetId)/members/$(request.auth.uid))
+                 .data.inviteCode == code)
+        );
 
       allow delete: if signedIn() && resource.data.createdBy == request.auth.uid;
     }
