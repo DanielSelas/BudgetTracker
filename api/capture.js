@@ -21,6 +21,17 @@ import { parseCapture, suggestForCapture } from '../src/lib/capture.js'
 
 const MAX_TEXT = 200
 
+/**
+ * צורת האסימון, כפי ש-generateCaptureToken מייצר אותו: 32 תווים
+ * מאלפבית אלפאנומרי.
+ *
+ * הבדיקה הזאת נעשית לפני השאילתה ולא אחריה, וזה כל עניינה. בלעדיה
+ * כל בקשה, גם כזאת שאין בה שום דבר שנראה כמו אסימון, עלתה קריאה
+ * ב-Firestore. הנקודה פתוחה לכל האינטרנט ואין עליה תקרת קצב, ולכן
+ * מה שאפשר לדחות בלי לגעת במסד נדחה בלי לגעת במסד.
+ */
+const TOKEN_SHAPE = /^[A-Za-z0-9]{32}$/
+
 function admin() {
   if (getApps().length === 0) {
     const raw = process.env.FIREBASE_SERVICE_ACCOUNT
@@ -69,8 +80,17 @@ export default async function handler(request, response) {
   // גוף טקסט חופשי, למי שלא בנה מילון JSON
   const plain = typeof raw === 'string' ? raw.slice(0, MAX_TEXT) : ''
 
-  const token = pick('token')
-  if (!token || token.length !== 32) {
+  /**
+   * האסימון, ועדיף בכותרת.
+   *
+   * בשורת השאילתה הוא נכנס ללוגים של Vercel, להיסטוריית הדפדפן ולכל
+   * Referer, כלומר סוד שמשאיר עותקים בדרך. הכותרת אינה עושה זאת.
+   * השאילתה והגוף נשארים, כי קיצור שכבר בנוי מחזיק את הצורה הזאת
+   * ושבירתו פירושה קליטה שמפסיקה לעבוד בלי שאף אחד ביקש.
+   */
+  const bearer = String(request.headers?.authorization || '').replace(/^Bearer /, '')
+  const token = bearer || pick('token')
+  if (!TOKEN_SHAPE.test(token)) {
     return response.status(401).json({ error: 'unauthorized' })
   }
 
