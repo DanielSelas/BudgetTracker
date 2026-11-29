@@ -67,9 +67,11 @@ export default async function handler(request, response) {
     return response.status(503).json({ error: 'chat-not-configured' })
   }
 
+  // קוד נפרד מ"חסר מפתח": שני המשתנים דרושים, ותשובה אחת לשניהם
+  // שולחת למצוא מפתח שכבר מוגדר
   const allowed = allowedUids()
   if (allowed.length === 0) {
-    return response.status(503).json({ error: 'chat-not-configured' })
+    return response.status(503).json({ error: 'chat-no-allowlist' })
   }
 
   // הזדהות לפני הכל: בלי אסימון תקין לא נוגעים ב-API בכלל

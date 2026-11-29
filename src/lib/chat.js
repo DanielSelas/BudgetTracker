@@ -39,6 +39,7 @@ export async function askAdvisor({ context, messages, onText, signal }) {
 /** הודעות השגיאה, כדי שהמסך יגיד מה קרה ולא "משהו נכשל". */
 export const CHAT_ERRORS = {
   'chat-not-configured': 'היועץ עוד לא הוגדר בשרת. חסר מפתח API.',
+  'chat-no-allowlist': 'היועץ עוד לא הוגדר בשרת. חסרה רשימת המורשים.',
   'not-signed-in': 'צריך להתחבר מחדש.',
   unauthorized: 'ההזדהות נכשלה. התחברו מחדש ונסו שוב.',
   // המפתח עולה כסף על כל שאלה, ולכן היועץ פתוח לרשימה ולא לכל מי

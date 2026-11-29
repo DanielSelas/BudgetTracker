@@ -109,6 +109,7 @@ describe('מי מגיע ליועץ', () => {
     delete process.env.CHAT_ALLOWED_UIDS
     const result = await call(post())
     expect(result.code).toBe(503)
+    expect(result.body).toEqual({ error: 'chat-no-allowlist' })
     expect(verifyIdToken).not.toHaveBeenCalled()
     expect(streamed).not.toHaveBeenCalled()
   })
@@ -129,9 +130,11 @@ describe('מי מגיע ליועץ', () => {
     expect((await call(post())).code).toBe(401)
   })
 
-  it('בלי מפתח API אין נקודה בכלל', async () => {
+  it('בלי מפתח API אין נקודה בכלל, והשגיאה אומרת מה חסר', async () => {
     delete process.env.ANTHROPIC_API_KEY
-    expect((await call(post())).code).toBe(503)
+    const result = await call(post())
+    expect(result.code).toBe(503)
+    expect(result.body).toEqual({ error: 'chat-not-configured' })
   })
 
   it('GET אינו נענה', async () => {

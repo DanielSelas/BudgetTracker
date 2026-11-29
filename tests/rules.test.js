@@ -5,7 +5,7 @@ import {
   initializeTestEnvironment,
 } from '@firebase/rules-unit-testing'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, Timestamp } from 'firebase/firestore'
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp, Timestamp } from 'firebase/firestore'
 
 const OWNER = 'owner-uid'
 const PARTNER = 'partner-uid'
@@ -1443,5 +1443,118 @@ describe('ביקורת: שם התקציב בעדכון', () => {
       await setDoc(doc(context.firestore(), 'budgets', 'legacy', 'members', OWNER), { uid: OWNER })
     })
     await assertSucceeds(updateDoc(doc(as(OWNER), 'budgets', 'legacy'), { billingDay: 10 }))
+  })
+})
+
+/**
+ * שתי דרכי ההצטרפות, כפי שהלקוח כותב אותן בדיוק.
+ *
+ * הבדיקות למעלה בודקות את הכלל. אלה בודקות שהכלל מתיר את הקוד שרץ
+ * באמת, שדה בשדה. כלל שמהדק יותר ממה שהלקוח כותב אינו נראה בבדיקה
+ * שבונה מסמך מינימלי, והוא נראה מיד בפרודקשן: אף אחד לא מצליח להצטרף.
+ */
+describe('ביקורת: הצטרפות אמיתית, שדה בשדה', () => {
+  it('joinBudgetWithInvite עובר כמו שהוא', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), 'invites', 'REALCODE'), {
+        budgetId: BUDGET,
+        createdBy: OWNER,
+        active: true,
+        createdAt: serverTimestamp(),
+        expiresAt: future(),
+      })
+    })
+
+    const db = asEmail(PARTNER, 'partner@example.com')
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', BUDGET, 'members', PARTNER), {
+      uid: PARTNER,
+      email: 'partner@example.com',
+      role: 'member',
+      displayName: 'שותף',
+      inviteCode: 'REALCODE',
+      joinedAt: serverTimestamp(),
+    })
+    batch.set(doc(db, 'users', PARTNER, 'memberships', BUDGET), {
+      budgetId: BUDGET,
+      joinedAt: serverTimestamp(),
+    })
+    batch.update(doc(db, 'invites', 'REALCODE'), {
+      active: false,
+      usedBy: PARTNER,
+      usedAt: serverTimestamp(),
+    })
+    await assertSucceeds(batch.commit())
+  })
+
+  it('createBudget עובר כמו שהוא, שני השלבים', async () => {
+    const db = asEmail(STRANGER, 'me@example.com')
+
+    // שלב ראשון: מסמך התקציב. הכלל שמאשר את מסמך החבר קורא ממנו
+    await assertSucceeds(
+      setDoc(doc(db, 'budgets', 'household_shelli_ab12cd'), {
+        name: 'שלי',
+        ownerUid: STRANGER,
+        ownerEmail: 'me@example.com',
+        type: 'household',
+        billingDay: 10,
+        baseAmount: 0,
+        createdAt: serverTimestamp(),
+      }),
+    )
+
+    // שלב שני: החברות והמצביע, בכתיבה אחת
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', 'household_shelli_ab12cd', 'members', STRANGER), {
+      uid: STRANGER,
+      email: 'me@example.com',
+      role: 'owner',
+      displayName: 'אני',
+      joinedAt: serverTimestamp(),
+    })
+    batch.set(doc(db, 'users', STRANGER, 'memberships', 'household_shelli_ab12cd'), {
+      budgetId: 'household_shelli_ab12cd',
+      joinedAt: serverTimestamp(),
+    })
+    await assertSucceeds(batch.commit())
+  })
+
+  it('createTarget של החלפת המזהה עובר גם הוא', async () => {
+    const db = asEmail(STRANGER, 'me@example.com')
+    await assertSucceeds(
+      setDoc(doc(db, 'budgets', 'household_shelli_ef34gh'), {
+        name: 'שלי',
+        ownerUid: STRANGER,
+        type: 'household',
+        billingDay: 10,
+        baseAmount: 0,
+        createdAt: serverTimestamp(),
+        rekeyedFrom: 'household_shelli_ab12cd',
+      }),
+    )
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', 'household_shelli_ef34gh', 'members', STRANGER), {
+      uid: STRANGER,
+      role: 'owner',
+      displayName: 'אני',
+      joinedAt: serverTimestamp(),
+    })
+    batch.set(doc(db, 'users', STRANGER, 'memberships', 'household_shelli_ef34gh'), {
+      budgetId: 'household_shelli_ef34gh',
+      joinedAt: serverTimestamp(),
+    })
+    await assertSucceeds(batch.commit())
+  })
+
+  it('createInvite עובר כמו שהוא', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(OWNER), 'invites', 'FRESHCOD'), {
+        budgetId: BUDGET,
+        createdBy: OWNER,
+        active: true,
+        createdAt: serverTimestamp(),
+        expiresAt: Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      }),
+    )
   })
 })
