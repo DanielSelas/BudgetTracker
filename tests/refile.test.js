@@ -41,6 +41,14 @@ describe('אילו רשומות יושבות בחודש הלא נכון', () => 
     expect(misfiled([row({ linkedGoalId: 'g1' })], 10)).toEqual([])
   })
 
+  /**
+   * הכנסה היא סכום הבסיס, ולכן הזזה שלה משנה את כל היעדים בשני
+   * חודשים. קליטה מהטלפון ממילא אינה יכולה לייצר הכנסה
+   */
+  it('הכנסה אינה זזה לעולם', () => {
+    expect(misfiled([row({ category: 'income', name: 'משכורת' })], 10)).toEqual([])
+  })
+
   it('בלי מועד חיוב אין מה לתקן', () => {
     expect(misfiled([row()], undefined)).toEqual([])
     expect(misfiled([row()], 0)).toEqual([])

@@ -23,11 +23,17 @@ export default function Refile({ budgets = [] }) {
   const target = budgets.find((budget) => budget.id === budgetId)
   const billingDay = target?.billingDay
   const [moves, setMoves] = useState(null)
+  // מה שהוסר מהרשימה. שורה שנכתבה ביד בכוונה לחודש אחר נראית בדיוק
+  // כמו קליטה שנפלה לחודש הלא נכון, ורק דניאל יודע להבדיל
+  const [skipped, setSkipped] = useState([])
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(null)
   const [error, setError] = useState('')
 
-  const reset = () => { setMoves(null); setDone(null) }
+  const reset = () => { setMoves(null); setDone(null); setSkipped([]) }
+  const chosen = (moves || []).filter(({ entry }) => !skipped.includes(entry.id))
+  const toggle = (id) => setSkipped((current) =>
+    current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
 
   async function preview() {
     setBusy(true)
@@ -37,6 +43,7 @@ export default function Refile({ budgets = [] }) {
       const snapshot = await getDocs(entriesRef(budgetId))
       const entries = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
       setMoves(misfiled(entries, billingDay))
+      setSkipped([])
     } catch (failure) {
       setError(failure?.message || 'הקריאה נכשלה')
     }
@@ -47,8 +54,9 @@ export default function Refile({ budgets = [] }) {
     setBusy(true)
     setError('')
     try {
-      setDone(await runRefile({ budgetId, moves }))
+      setDone(await runRefile({ budgetId, moves: chosen }))
       setMoves(null)
+      setSkipped([])
     } catch (failure) {
       setError(failure?.message || 'ההעברה נכשלה')
     }
@@ -109,28 +117,45 @@ export default function Refile({ budgets = [] }) {
         ) : (
           <>
             <p className="notice block">
-              יעברו <strong>{moves.length}</strong> רשומות.
-              שורות מיובאות, שורות שנגזרו מחיוב קבוע ושורות מסכמות של
-              טיול או מטרה אינן זזות.
+              נמצאו <strong>{moves.length}</strong> רשומות בחודש אחר
+              מהמחזור שלהן. הכנסות, שורות מיובאות, שורות שנגזרו מחיוב
+              קבוע ושורות מסכמות של טיול או מטרה אינן זזות.
+            </p>
+
+            <p className="hint">
+              אפשר להוציא שורה מהרשימה בלחיצה עליה. שורה שנכתבה ביד
+              בכוונה לחודש אחר נראית כאן בדיוק כמו קליטה שנפלה למקום
+              הלא נכון, ורק אתם יודעים להבדיל.
             </p>
 
             <ul className="timeline">
-              {moves.map(({ entry, from, to }) => (
-                <li className="timeline-row" key={entry.id}>
-                  <span className="entry-name">{entry.name}</span>
-                  <span className="recurring-tag as-tag">
-                    {dayMonth(entry.date)}: {monthLabel(from)} ← {monthLabel(to)}
-                  </span>
-                  <span className="entry-amount num">{shekels(entry.actualAmount)}</span>
-                </li>
-              ))}
+              {moves.map(({ entry, from, to }) => {
+                const on = !skipped.includes(entry.id)
+                return (
+                  <li className="timeline-row" key={entry.id}>
+                    <button
+                      type="button" className="entry-name as-button"
+                      aria-pressed={on} onClick={() => toggle(entry.id)}
+                    >
+                      {on ? entry.name : <s>{entry.name}</s>}
+                    </button>
+                    <span className="recurring-tag as-tag">
+                      {dayMonth(entry.date)}: {monthLabel(from)} ← {monthLabel(to)}
+                    </span>
+                    <span className="entry-amount num">{shekels(entry.actualAmount)}</span>
+                  </li>
+                )
+              })}
             </ul>
 
             <div className="sheet-actions">
-              <button type="button" className="btn-primary" disabled={busy} onClick={move}>
-                {busy ? 'מעביר...' : `העברת ${moves.length} רשומות`}
+              <button
+                type="button" className="btn-primary"
+                disabled={busy || chosen.length === 0} onClick={move}
+              >
+                {busy ? 'מעביר...' : `העברת ${chosen.length} רשומות`}
               </button>
-              <button type="button" className="btn-secondary" onClick={() => setMoves(null)}>
+              <button type="button" className="btn-secondary" onClick={reset}>
                 ביטול
               </button>
             </div>

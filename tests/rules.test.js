@@ -821,6 +821,59 @@ describe('תאריך שנופל במחזור של החודש שלפניו', () =
   })
 })
 
+/**
+ * ההעברה בפועל: כתיבה למזהה חדש ומחיקה של הישן, כי המזהה נושא את
+ * החודש. נבדק כאן כי זה מה שמסך השיוך מריץ על נתונים אמיתיים
+ */
+describe('העברת רשומה לחודש אחר', () => {
+  const move = (db, from, to, data) => {
+    const batch = writeBatch(db)
+    batch.set(doc(db, 'budgets', BUDGET, 'entries', to), data)
+    batch.delete(doc(db, 'budgets', BUDGET, 'entries', from))
+    return batch.commit()
+  }
+
+  it('רשומה שלי עוברת', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(
+        doc(context.firestore(), 'budgets', BUDGET, 'entries', '2026-12_leisure_a'),
+        entry({ month: '2026-12', date: '2026-12-05' }),
+      )
+    })
+    await assertSucceeds(move(
+      as(OWNER), '2026-12_leisure_a', '2026-11_leisure_b',
+      entry({ month: '2026-11', date: '2026-12-05' }),
+    ))
+  })
+
+  /**
+   * המקרה שבאמת מסוכן: שורה שהשותף אישר. מי שהזין חייב להישמר,
+   * אחרת ההעברה הייתה מייחסת לי את מה שהוא הזין, ובאצווה אחת
+   * נכשלות מאתיים שורות יחד עם השורה הזו
+   */
+  it('וגם רשומה שהשותף הזין, בלי לגנוב לו אותה', async () => {
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      const db = context.firestore()
+      await setDoc(doc(db, 'budgets', BUDGET, 'members', PARTNER), { uid: PARTNER, role: 'member' })
+      await setDoc(
+        doc(db, 'budgets', BUDGET, 'entries', '2026-12_leisure_p'),
+        entry({ month: '2026-12', date: '2026-12-05', addedBy: PARTNER }),
+      )
+    })
+    await assertSucceeds(move(
+      as(OWNER), '2026-12_leisure_p', '2026-11_leisure_q',
+      entry({ month: '2026-11', date: '2026-12-05', addedBy: PARTNER }),
+    ))
+  })
+
+  it('אבל לא אל מי שאינו בתקציב', async () => {
+    await assertFails(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'm-stranger'),
+        entry({ month: '2026-11', date: '2026-12-05', addedBy: STRANGER })),
+    )
+  })
+})
+
 describe('מתי הרשומה נכנסה לאפליקציה', () => {
   it('חותמת זמן מתקבלת', async () => {
     await assertSucceeds(

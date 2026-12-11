@@ -562,6 +562,14 @@ describe('מסך השיוך לחודש הנכון', () => {
     const { container } = render(<Refile budgets={[]} />)
     expect(container.textContent).toContain('טוען תקציבים')
   })
+
+  it('בחירת תקציב אחר מנקה רשימה שכבר הוצגה', async () => {
+    const { default: Refile } = await import('../src/components/Refile')
+    const other = { id: 'b2', name: 'טיול', billingDay: 10 }
+    const { container } = render(<Refile budgets={[budget, other]} />)
+    fireEvent.change(container.querySelector('select'), { target: { value: 'b2' } })
+    expect(container.textContent).toContain('טיול')
+  })
 })
 
 describe('מסך ניקוי הרשומות', () => {
