@@ -3,7 +3,7 @@ import {
   deleteDoc, deleteField, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where,
 } from 'firebase/firestore'
 import { entriesRef, entryId, entryRef } from '../lib/paths'
-import { CATEGORIES, todayDate } from '../lib/model'
+import { CATEGORIES, monthOfDate, shiftMonth, todayDate } from '../lib/model'
 import { useRetry } from './useRetry'
 
 /**
@@ -66,11 +66,19 @@ export function entryActions({ budgetId, month, uid }) {
       category, name, plannedAmount = 0, actualAmount = 0, note = '',
       groupKey = '', fromRemainder = false, oneOff = false,
     }) => {
-      // תאריך, כדי שאפשר יהיה לראות בשורה מתי היא נכנסה. רק כשהיום
-      // נמצא בתוך החודש שעורכים: הכללים דורשים שהתאריך והחודש
-      // יתיישבו, ולכן הזנה לחודש קודם הייתה נדחית בגללו
+      // תאריך, כדי שאפשר יהיה לראות בשורה מתי היא נכנסה.
+      //
+      // גם כשהיום נמצא בחודש הבא בלוח, כי מחזור חיוב חוצה את גבול
+      // החודש: ב-5 בדצמבר עורכים את מחזור נובמבר, והתנאי הקודם, שדרש
+      // שהתאריך יתחיל באותו חודש, פשוט השמיט אותו. השורה נכנסה לחודש
+      // הנכון אבל בלי תאריך, ולכן לא היה מה להציג מתחת לשם.
+      //
+      // חודש קודם עדיין בלי תאריך: הכללים דוחים אותו, ובצדק, כי אין
+      // לנו מושג באיזה יום ההוצאה באמת קרתה
       const today = todayDate()
-      const dated = today.startsWith(`${month}-`) ? { date: today } : {}
+      const thisMonth = monthOfDate(today)
+      const fits = thisMonth === month || thisMonth === shiftMonth(month, 1)
+      const dated = fits ? { date: today } : {}
 
       return setDoc(entryRef(budgetId, entryId({ month, category, name })), {
         month,

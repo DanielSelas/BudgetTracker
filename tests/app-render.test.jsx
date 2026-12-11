@@ -127,6 +127,45 @@ describe('כתיבות ל-Firestore', () => {
   })
 })
 
+/**
+ * מחזור חיוב חוצה את גבול החודש: ב-5 בדצמבר עורכים את מחזור נובמבר.
+ * התנאי הקודם דרש שהתאריך יתחיל באותו חודש, ולכן הוא פשוט השמיט
+ * אותו, והשורה נכנסה לחודש הנכון בלי תאריך להציג
+ */
+describe('התאריך שנכתב בהזנה ידנית', () => {
+  const addAt = async (iso, month) => {
+    const firestore = await import('firebase/firestore')
+    firestore.setDoc.mockClear()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(iso))
+    try {
+      const { entryActions } = await import('../src/hooks/useEntries')
+      await entryActions({ budgetId: 'b1', month, uid: 'u1' })
+        .add({ category: 'fixed', name: 'קפה', actualAmount: 20 })
+    } finally {
+      vi.useRealTimers()
+    }
+    return firestore.setDoc.mock.calls[0][1]
+  }
+
+  it('היום נכתב גם כשהוא בחודש הבא בלוח', async () => {
+    expect(await addAt('2026-12-05T09:00:00', '2026-11')).toMatchObject({
+      month: '2026-11', date: '2026-12-05',
+    })
+  })
+
+  it('וגם כשהוא באותו חודש', async () => {
+    expect(await addAt('2026-12-11T09:00:00', '2026-12')).toMatchObject({
+      month: '2026-12', date: '2026-12-11',
+    })
+  })
+
+  // אין לנו מושג באיזה יום ההוצאה באמת קרתה, והכללים דוחים את זה
+  it('בחודש שעבר לא נכתב תאריך', async () => {
+    expect(await addAt('2026-12-11T09:00:00', '2026-09')).not.toHaveProperty('date')
+  })
+})
+
 describe('סנכרון שורה מסכמת', () => {
   it('יוצר שורה אחת לכל חודש שבו הייתה הוצאה', async () => {
     const firestore = await import('firebase/firestore')
