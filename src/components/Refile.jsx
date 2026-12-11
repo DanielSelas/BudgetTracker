@@ -1,0 +1,148 @@
+import { useState } from 'react'
+import { getDocs } from 'firebase/firestore'
+import { entriesRef } from '../lib/paths'
+import { misfiled, runRefile } from '../lib/refile'
+import { dayMonth, monthLabel, shekels } from '../lib/format'
+import { isBillingDay } from '../lib/model'
+
+/**
+ * העברת רשומות לחודש שהן שייכות אליו.
+ *
+ * תיקון חד פעמי לרשומות שנכתבו כשהשיוך נעשה לפי הלוח ולא לפי מחזור
+ * החיוב. שני שלבים כמו בניקוי: קודם רואים בדיוק מה זז ולאן, ורק
+ * אחר כך מזיזים.
+ *
+ * והרשימה היא גם הבדיקה: מי שרואה בה שורה שאינה אמורה לזוז יודע
+ * לעצור לפני שמשהו קרה.
+ */
+export default function Refile({ budgets = [] }) {
+  const [chosenId, setChosenId] = useState('')
+  const budgetId = budgets.some((budget) => budget.id === chosenId)
+    ? chosenId
+    : budgets[0]?.id || ''
+  const target = budgets.find((budget) => budget.id === budgetId)
+  const billingDay = target?.billingDay
+  const [moves, setMoves] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(null)
+  const [error, setError] = useState('')
+
+  const reset = () => { setMoves(null); setDone(null) }
+
+  async function preview() {
+    setBusy(true)
+    setError('')
+    setDone(null)
+    try {
+      const snapshot = await getDocs(entriesRef(budgetId))
+      const entries = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }))
+      setMoves(misfiled(entries, billingDay))
+    } catch (failure) {
+      setError(failure?.message || 'הקריאה נכשלה')
+    }
+    setBusy(false)
+  }
+
+  async function move() {
+    setBusy(true)
+    setError('')
+    try {
+      setDone(await runRefile({ budgetId, moves }))
+      setMoves(null)
+    } catch (failure) {
+      setError(failure?.message || 'ההעברה נכשלה')
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="cat-card">
+      <div className="cat-head">
+        <span className="cat-title"><h2>שיוך לחודש הנכון</h2></span>
+      </div>
+
+      <p className="hint">
+        מחזור חיוב אינו חודש בלוח. עם חיוב ב-10, מחזור נובמבר רץ עד
+        10.12, ולכן קנייה מה-5 בדצמבר שייכת לנובמבר. כאן אפשר להעביר
+        רשומות שנכתבו לפי הלוח אל המחזור שלהן.
+      </p>
+
+      {budgets.length > 1 ? (
+        <label className="field">
+          תקציב
+          <select
+            className="input rtl" value={budgetId}
+            onChange={(event) => { setChosenId(event.target.value); reset() }}
+          >
+            {budgets.map((budget) => (
+              <option key={budget.id} value={budget.id}>{budget.name || budget.id}</option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        <p className="hint">
+          {target ? <>התקציב: <strong>{target.name || target.id}</strong></> : 'טוען תקציבים...'}
+        </p>
+      )}
+
+      {/* בלי מועד חיוב החודש בלוח הוא החודש, ואין מה לתקן. אומרים
+          את זה במקום להציג כפתור שתמיד יחזיר רשימה ריקה */}
+      {target && !isBillingDay(Number(billingDay)) ? (
+        <p className="notice block">
+          לתקציב הזה אין מועד חיוב, ולכן החודש בלוח הוא החודש ואין מה
+          להעביר. אפשר לקבוע מועד חיוב במסך החודש.
+        </p>
+      ) : (
+        <div className="sheet-actions">
+          <button
+            type="button" className="btn-secondary"
+            disabled={!budgetId || busy} onClick={preview}
+          >
+            {busy && !moves ? 'בודק...' : 'מה יזוז'}
+          </button>
+        </div>
+      )}
+
+      {moves && (
+        moves.length === 0 ? (
+          <p className="hint">כל הרשומות כבר בחודש הנכון.</p>
+        ) : (
+          <>
+            <p className="notice block">
+              יעברו <strong>{moves.length}</strong> רשומות.
+              שורות מיובאות, שורות שנגזרו מחיוב קבוע ושורות מסכמות של
+              טיול או מטרה אינן זזות.
+            </p>
+
+            <ul className="timeline">
+              {moves.map(({ entry, from, to }) => (
+                <li className="timeline-row" key={entry.id}>
+                  <span className="entry-name">{entry.name}</span>
+                  <span className="recurring-tag as-tag">
+                    {dayMonth(entry.date)}: {monthLabel(from)} ← {monthLabel(to)}
+                  </span>
+                  <span className="entry-amount num">{shekels(entry.actualAmount)}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="sheet-actions">
+              <button type="button" className="btn-primary" disabled={busy} onClick={move}>
+                {busy ? 'מעביר...' : `העברת ${moves.length} רשומות`}
+              </button>
+              <button type="button" className="btn-secondary" onClick={() => setMoves(null)}>
+                ביטול
+              </button>
+            </div>
+          </>
+        )
+      )}
+
+      {done && (
+        <p className="notice block">עברו <strong>{done.moved}</strong> רשומות.</p>
+      )}
+
+      {error && <p className="notice block" role="alert">{error}</p>}
+    </section>
+  )
+}

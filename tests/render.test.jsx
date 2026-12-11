@@ -535,6 +535,35 @@ describe('דרכי כניסה למסכי התקציב', () => {
   })
 })
 
+describe('מסך השיוך לחודש הנכון', () => {
+  const budget = { id: 'household_x', name: 'משק בית', billingDay: 10 }
+
+  it('הכפתור פעיל כשיש מועד חיוב', async () => {
+    const { default: Refile } = await import('../src/components/Refile')
+    const { getByText } = render(<Refile budgets={[budget]} />)
+    expect(getByText('מה יזוז').disabled).toBe(false)
+  })
+
+  /**
+   * בלי מועד חיוב החודש בלוח הוא החודש, ולכן הבדיקה תמיד הייתה
+   * מחזירה רשימה ריקה. כפתור כזה הוא הבטחה שלא מתקיימת
+   */
+  it('בלי מועד חיוב אין כפתור אלא הסבר', async () => {
+    const { default: Refile } = await import('../src/components/Refile')
+    const { queryByText, container } = render(
+      <Refile budgets={[{ id: 'b', name: 'בלי חיוב' }]} />,
+    )
+    expect(queryByText('מה יזוז')).toBeNull()
+    expect(container.textContent).toContain('אין מועד חיוב')
+  })
+
+  it('כשהתקציבים עוד לא הגיעו נאמר שטוענים', async () => {
+    const { default: Refile } = await import('../src/components/Refile')
+    const { container } = render(<Refile budgets={[]} />)
+    expect(container.textContent).toContain('טוען תקציבים')
+  })
+})
+
 describe('מסך ניקוי הרשומות', () => {
   /**
    * הכפתור היה מושבת לנצח: מסמכי התקציב מגיעים אחרי רשימת החברויות,

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Rekey from './Rekey'
 import Cleanup from './Cleanup'
+import Refile from './Refile'
 import { useAuth } from '../context/AuthContext'
 import { useBudget } from '../context/BudgetContext'
 import { backupAll } from '../lib/rekey'
@@ -99,6 +100,10 @@ export default function Maintenance() {
 
               {error && <p className="notice block" role="alert">{error}</p>}
             </section>
+
+            {/* לפני הניקוי: שיוך מחדש מזיז רשומות, וניקוי מוחק אותן.
+                מי שמוחק קודם כבר אין לו מה להזיז */}
+            <Refile budgets={budgets} />
 
             <Cleanup budgets={budgets} />
 
