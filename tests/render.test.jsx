@@ -597,6 +597,15 @@ describe('החודש שמוצג לפי מחזור החיוב', () => {
   })
 })
 
+it('מסך החודש פותח את בדיקת השיוך לחודשים', async () => {
+  const { default: MonthView } = await import('../src/components/MonthView')
+  const { container, getByText } = await renderWithContexts(
+    <MonthView budgetId="b1" budget={{ ...household, billingDay: 10 }} uid="u1" />,
+  )
+  fireEvent.click(getByText('שיוך לחודשים'))
+  expect(container.textContent).toContain('מה יזוז')
+})
+
 describe('מסך השיוך לחודש הנכון', () => {
   const budget = { id: 'household_x', name: 'משק בית', billingDay: 10 }
 

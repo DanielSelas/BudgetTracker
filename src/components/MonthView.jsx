@@ -23,6 +23,7 @@ import BillingDayDialog from './BillingDayDialog'
 import BaseAmountDialog from './BaseAmountDialog'
 import Sheet from './Sheet'
 import InvitePanel from './InvitePanel'
+import Refile from './Refile'
 import { useEntries, entryActions } from '../hooks/useEntries'
 import { useRecurring } from '../hooks/useRecurring'
 import { createTemplate, endingSoon, skipMonth, upcomingCharge, orderByCharge } from '../lib/recurring'
@@ -84,6 +85,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
   const [showIncome, setShowIncome] = useState(false)
   const [importing, setImporting] = useState(false)
   const [capturing, setCapturing] = useState(false)
+  const [refiling, setRefiling] = useState(false)
   const { byCategory, entries, loading, error } = useEntries(budgetId, month)
   const inbox = useInbox(budgetId)
   const [captureFailed, setCaptureFailed] = useState('')
@@ -358,6 +360,12 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
               <button type="button" className="btn-text" onClick={() => setCapturing(true)}>
                 קליטה מהטלפון
               </button>
+              {/* נגיש ולא מוסתר מאחורי כתובת: שיוך לחודש הלא נכון יכול
+                  לקרות שוב, ובדיקה שמחזירה רשימה ריקה היא תשובה בפני
+                  עצמה. הניקוי, שמוחק, נשאר במסך התחזוקה */}
+              <button type="button" className="btn-text" onClick={() => setRefiling(true)}>
+                שיוך לחודשים
+              </button>
               <button type="button" className="btn-text" onClick={() => setSharing(true)}>
                 הזמנת שותף
               </button>
@@ -481,6 +489,12 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
           onAdd={() => { setShowCommitments(false); openSheet('fixed', '', 0, false, true) }}
           onClose={() => setShowCommitments(false)}
         />
+      )}
+
+      {refiling && (
+        <Sheet onClose={() => setRefiling(false)}>
+          <Refile budgets={budget ? [{ ...budget, id: budgetId }] : []} />
+        </Sheet>
       )}
 
       {sharing && (
