@@ -535,6 +535,68 @@ describe('דרכי כניסה למסכי התקציב', () => {
   })
 })
 
+/**
+ * המסך הראשון שרואים. עם חיוב ב-10, ב-5 בדצמבר עדיין מסיימים את
+ * נובמבר, והכרטיס הראה "נשאר בדצמבר" עם המספרים של חודש ריק
+ */
+describe('החודש שמוצג לפי מחזור החיוב', () => {
+  const inDecember = (iso) => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(iso))
+  }
+
+  afterEach(() => { vi.useRealTimers() })
+
+  it('לפני יום החיוב הכרטיס בדף הבית מראה את המחזור הקודם', async () => {
+    inDecember('2026-12-05T09:00:00')
+    const firestore = await import('firebase/firestore')
+    firestore.where.mockClear()
+    const { default: BudgetHome } = await import('../src/components/BudgetHome')
+    await renderWithContexts(<BudgetHome />, {
+      budgets: [{ ...household, billingDay: 10 }],
+      budget: { ...household, billingDay: 10 },
+    })
+    // גם השאילתה וגם הכותרת, כי שתיהן חייבות לומר אותו חודש
+    expect(firestore.where).toHaveBeenCalledWith('month', '==', '2026-11')
+  })
+
+  it('ומיום החיוב ואילך את החדש', async () => {
+    inDecember('2026-12-10T09:00:00')
+    const firestore = await import('firebase/firestore')
+    firestore.where.mockClear()
+    const { default: BudgetHome } = await import('../src/components/BudgetHome')
+    await renderWithContexts(<BudgetHome />, {
+      budgets: [{ ...household, billingDay: 10 }],
+      budget: { ...household, billingDay: 10 },
+    })
+    expect(firestore.where).toHaveBeenCalledWith('month', '==', '2026-12')
+  })
+
+  /**
+   * מסמך התקציב מגיע אחרי המסך. ערך התחלתי היה נתפס בלי מועד חיוב,
+   * נופל לחודש בלוח, ונשאר שם גם אחרי שמועד החיוב הגיע
+   */
+  it('מסך החודש מתקן את עצמו כשמועד החיוב מגיע באיחור', async () => {
+    inDecember('2026-12-05T09:00:00')
+    const { default: MonthView } = await import('../src/components/MonthView')
+    const { container, rerender } = await renderWithContexts(
+      <MonthView budgetId="b1" budget={{ ...household }} uid="u1" />,
+    )
+    const { AuthContext } = await import('../src/context/AuthContext')
+    const { BudgetContext } = await import('../src/context/BudgetContext')
+    rerender(
+      <AuthContext.Provider value={authValue}>
+        <BudgetContext.Provider value={budgetValue()}>
+          <MonthView
+            budgetId="b1" budget={{ ...household, billingDay: 10 }} uid="u1"
+          />
+        </BudgetContext.Provider>
+      </AuthContext.Provider>,
+    )
+    expect(container.textContent).toContain('נובמבר')
+  })
+})
+
 describe('מסך השיוך לחודש הנכון', () => {
   const budget = { id: 'household_x', name: 'משק בית', billingDay: 10 }
 

@@ -7,7 +7,7 @@ import NotificationCard from './NotificationCard'
 import { useAuth } from '../context/AuthContext'
 import { useBudget } from '../context/BudgetContext'
 import { displayName, membersSentence, sortMembers } from '../lib/members'
-import { isFrameBudget, isGoal, monthKey } from '../lib/model'
+import { isFrameBudget, isGoal } from '../lib/model'
 import { useMonthBalance, useFrameTotal } from '../hooks/useBudgetBalance'
 import { monthLabel, shekels } from '../lib/format'
 
@@ -43,7 +43,7 @@ function Remaining({ budget }) {
     <>
       <span className="budget-row">
         <span className="stack-title">
-          <span className="budget-cap">נשאר ב{monthLabel(monthKey())}</span>
+          <span className="budget-cap">נשאר ב{monthLabel(balance.month)}</span>
           <span className="budget-balance num">{shekels(balance.balance)}</span>
         </span>
         {balance.income > 0 && (

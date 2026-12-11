@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { onSnapshot, query, where } from 'firebase/firestore'
 import { entriesRef } from '../lib/paths'
-import { monthKey, planFor, summarizeMonth } from '../lib/model'
+import { activeMonth, planFor, summarizeMonth } from '../lib/model'
 import { useRetry } from './useRetry'
 
 /**
@@ -10,6 +10,10 @@ import { useRetry } from './useRetry'
  * מחזיר גם הכנסות והוצאות ולא רק את היתרה, כי הכרטיס מציג פס של
  * מה שנוצל מתוך ההכנסה. מקבל null כשאין מה לחשב, כדי שאפשר יהיה
  * לקרוא לו בלי תנאי.
+ *
+ * ומחזיר גם את החודש עצמו, כי הכרטיס כותב אותו בכותרת. שתי קריאות
+ * נפרדות היו יכולות לענות שונה, ואז הכותרת אומרת חודש אחד והמספר
+ * מתחתיה הוא של חודש אחר.
  */
 export function useMonthBalance(budgetId, budget = null) {
   const [balance, setBalance] = useState(null)
@@ -20,7 +24,9 @@ export function useMonthBalance(budgetId, budget = null) {
       setBalance(null)
       return
     }
-    const month = monthKey()
+    // לפי מחזור החיוב ולא לפי הלוח: עם חיוב ב-10, ב-5 בדצמבר עדיין
+    // מסיימים את נובמבר, והכרטיס בדף הבית הראה את דצמבר הריק
+    const month = activeMonth(budget?.billingDay)
     const plan = planFor(budget, month)
     const monthQuery = query(entriesRef(budgetId), where('month', '==', month))
     return onSnapshot(
@@ -31,6 +37,7 @@ export function useMonthBalance(budgetId, budget = null) {
           ratios: plan.ratios,
         })
         setBalance({
+          month,
           balance: summary.balance,
           income: summary.totalIncome,
           expenses: summary.totalExpenses,

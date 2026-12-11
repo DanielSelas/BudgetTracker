@@ -65,7 +65,11 @@ function Skeleton() {
 export default function MonthView({ budgetId, budget, uid, nudge, capture, onBack, onDeleted }) {
   const billingDay = budget?.billingDay
   // נפתח על המחזור שרץ עכשיו, שאינו בהכרח החודש שבלוח
-  const [month, setMonth] = useState(() => activeMonth(billingDay))
+  // נגזר ולא נשמר, כמו במסך הניקוי: מסמך התקציב מגיע אחרי המסך,
+  // ולכן ערך התחלתי נתפס בלי מועד חיוב, נופל לחודש בלוח, ונשאר שם
+  // גם אחרי שמועד החיוב הגיע
+  const [picked, setPicked] = useState(null)
+  const month = picked ?? activeMonth(billingDay)
   // רק מחזור שנסגר אפשר לסכם, ולכן הוא נסגר במועד החיוב ולא ב-30 בחודש
   const isPast = isMonthClosed(month, billingDay)
   const [sheet, setSheet] = useState(nudge ? { category: nudge.category, group: '' } : null)
@@ -234,7 +238,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
         <BackToBudgets onClick={onBack} />
         <MonthPicker
           month={month}
-          onChange={setMonth}
+          onChange={setPicked}
           current={current}
           subtitle={budget ? `${budget.name} · ${shared ? 'משותף' : 'אישי'}` : ''}
           billingDay={billingDay}
