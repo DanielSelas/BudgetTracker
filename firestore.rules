@@ -47,6 +47,21 @@ service cloud.firestore {
         || (data.captureToken is string && data.captureToken.size() == 32);
     }
 
+    // התאריך מול החודש של הרשומה. לא שוויון, כי מחזור חיוב אינו חודש
+    // בלוח: עם חיוב ב-10, מחזור נובמבר רץ עד 10.12, ולכן קנייה מה-5
+    // בדצמבר נכתבת לנובמבר. לכן מותר גם החודש שאחרי, ורק הוא.
+    // חודשיים משם זו טעות ולא מחזור, וזה ממשיך להידחות.
+    // השוואת מספרים ולא בניית מחרוזת, עם ענף מפורש לדצמבר-ינואר,
+    // כי למנוע הכללים אין חשבון תאריכים
+    function dateFitsMonth(data) {
+      return data.date[0:7] == data.month
+        || (int(data.date[0:4]) == int(data.month[0:4])
+            && int(data.date[5:7]) == int(data.month[5:7]) + 1)
+        || (int(data.date[0:4]) == int(data.month[0:4]) + 1
+            && int(data.date[5:7]) == 1
+            && int(data.month[5:7]) == 12);
+    }
+
     // שמות הקבוצות שנשמרו. רשימה, וחסומה באורך: זהו שדה שכל חבר
     // יכול לכתוב אליו, ובלי תקרה הוא מקום אחסון חופשי על המסמך
     function validGroupNames(data) {
@@ -204,7 +219,7 @@ service cloud.firestore {
             && (!('date' in data)
                 || (data.date is string
                     && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-                    && data.date[0:7] == data.month))
+                    && dateFitsMonth(data)))
             && data.addedBy is string
             // מתי השורה נכנסה לאפליקציה. אופציונלי, כי לשורות
             // שנכתבו לפני השדה אין אותו ולעולם לא יהיה

@@ -461,6 +461,55 @@ describe('היכן חרגנו', () => {
   })
 })
 
+/**
+ * השיוך של תאריך למחזור. זה מה שנשבר כשהוצאות שנקלטו מהטלפון
+ * בתחילת דצמבר נפלו למסך של דצמבר במקום למחזור נובמבר
+ */
+describe('לאיזה מחזור שייך תאריך', () => {
+  it('לפני מועד החיוב התאריך שייך למחזור הקודם', async () => {
+    const { billingMonthOfDate } = await import('../src/lib/model')
+    expect(billingMonthOfDate('2026-12-05', 10)).toBe('2026-11')
+    expect(billingMonthOfDate('2026-12-09', 10)).toBe('2026-11')
+  })
+
+  it('ביום החיוב עצמו כבר מתחיל המחזור החדש', async () => {
+    const { billingMonthOfDate } = await import('../src/lib/model')
+    expect(billingMonthOfDate('2026-12-10', 10)).toBe('2026-12')
+    expect(billingMonthOfDate('2026-12-20', 10)).toBe('2026-12')
+  })
+
+  it('וגם מעבר שנה', async () => {
+    const { billingMonthOfDate } = await import('../src/lib/model')
+    expect(billingMonthOfDate('2027-01-05', 10)).toBe('2026-12')
+    expect(billingMonthOfDate('2027-01-10', 10)).toBe('2027-01')
+  })
+
+  it('בלי מועד חיוב זה פשוט החודש בלוח', async () => {
+    const { billingMonthOfDate, monthOfDate } = await import('../src/lib/model')
+    expect(billingMonthOfDate('2026-12-05')).toBe('2026-12')
+    expect(billingMonthOfDate('2026-12-05', 0)).toBe('2026-12')
+    expect(billingMonthOfDate('2026-12-05', 31)).toBe(monthOfDate('2026-12-05'))
+  })
+
+  it('תאריך חסר אינו חודש', async () => {
+    const { billingMonthOfDate } = await import('../src/lib/model')
+    expect(billingMonthOfDate('', 10)).toBe('')
+    expect(billingMonthOfDate(undefined, 10)).toBe('')
+  })
+
+  /**
+   * "באיזה חודש אנחנו" ו"לאיזה חודש הקנייה שייכת" חייבים לענות אותו
+   * דבר, אחרת שורה נכתבת לחודש שאינו על המסך
+   */
+  it('זו אותה הגדרה שעונה גם על החודש שרץ עכשיו', async () => {
+    const { activeMonth, billingMonthOfDate, todayDate } = await import('../src/lib/model')
+    for (const iso of ['2026-12-05T09:00:00', '2026-12-10T23:30:00', '2027-01-01T00:30:00']) {
+      const now = new Date(iso)
+      expect(activeMonth(10, now)).toBe(billingMonthOfDate(todayDate(now), 10))
+    }
+  })
+})
+
 describe('המחזור שרץ עכשיו', () => {
   const at = (iso) => new Date(iso)
 

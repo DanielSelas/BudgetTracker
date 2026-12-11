@@ -404,8 +404,28 @@ export function summarizeGoal(entries, target = 0) {
   }
 }
 
-/** מפתח חודש מתוך תאריך רשומה, לצורך שיוך הוצאות טיול לחודש. */
+/** מפתח חודש לפי הלוח, מתוך תאריך רשומה. */
 export const monthOfDate = (date) => String(date || '').slice(0, 7)
+
+/**
+ * לאיזה מחזור חיוב שייך תאריך.
+ *
+ * זה אינו אותו דבר כמו החודש בלוח. מחזור נובמבר עם חיוב ב-10 רץ
+ * מ-10.11 עד 10.12, ולכן קנייה מה-5 בדצמבר שייכת לנובמבר, וקנייה
+ * מה-5 בנובמבר שייכת לאוקטובר. השיוך לפי הלוח היה מפזר את אותו
+ * מחזור על שני מסכים, וזה בדיוק מה שקרה להוצאות שנקלטו מהטלפון.
+ *
+ * חשבון על מחרוזות ולא על Date: 'YYYY-MM-DD' ב-new Date נקרא כ-UTC,
+ * ובישראל זה היום הקודם בשעות הבוקר.
+ *
+ * בלי מועד חיוב מחזיר את החודש בלוח, כמו monthOfDate.
+ */
+export function billingMonthOfDate(date, billingDay) {
+  const month = monthOfDate(date)
+  const day = Number(String(date || '').slice(8, 10))
+  if (!month || !isBillingDay(Number(billingDay)) || !day) return month
+  return day < Number(billingDay) ? shiftMonth(month, -1) : month
+}
 
 /** תאריך היום בפורמט שנשמר ברשומה. */
 export function todayDate(now = new Date()) {
@@ -498,10 +518,10 @@ export function overspentGroups(summary) {
  * בלי מועד חיוב מתנהגת בדיוק כמו קודם, לפי הלוח.
  */
 export function activeMonth(billingDay, now = new Date()) {
-  const day = Number(billingDay)
-  const current = monthKey(now)
-  if (!isBillingDay(day)) return current
-  return now.getDate() < day ? shiftMonth(current, -1) : current
+  // דרך billingMonthOfDate ולא בחישוב משלה, כדי שיהיה הסבר אחד
+  // למה זה מחזור: "באיזה חודש אנחנו" ו"לאיזה חודש הקנייה שייכת"
+  // חייבים לענות אותו דבר, אחרת שורה נכתבת לחודש שאינו על המסך
+  return billingMonthOfDate(todayDate(now), billingDay)
 }
 
 /**

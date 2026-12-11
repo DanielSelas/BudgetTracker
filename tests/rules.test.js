@@ -442,10 +442,12 @@ describe('סוגי תקציב ותאריכים', () => {
     )
   })
 
+  // החודש שאחרי מותר מאז שמחזור חיוב נכנס לתמונה, ולכן המקרה שנבדק
+  // כאן הוא מה שעדיין אינו מחזור: חודשיים משם
   it('תאריך שלא מתיישב עם החודש נדחה', async () => {
     await assertFails(
       setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'tr2'), entry({
-        category: 'lodging', budgetGroup: 'none', month: '2026-09', date: '2026-10-04',
+        category: 'lodging', budgetGroup: 'none', month: '2026-09', date: '2026-11-04',
       })),
     )
   })
@@ -766,6 +768,55 @@ describe('שמות קבוצות שנשמרים על התקציב', () => {
   it('זר אינו כותב כלום', async () => {
     await assertFails(
       updateDoc(doc(as(STRANGER), 'budgets', BUDGET), { groupNames: ['סופר'] }),
+    )
+  })
+})
+
+/**
+ * מחזור חיוב אינו חודש בלוח. עם חיוב ב-10, מחזור נובמבר רץ עד 10.12,
+ * ולכן קנייה מה-5 בדצמבר שייכת לנובמבר ונכתבת אליו
+ */
+describe('תאריך שנופל במחזור של החודש שלפניו', () => {
+  it('תחילת דצמבר נכתבת למחזור נובמבר', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'd-cycle'),
+        entry({ month: '2026-11', date: '2026-12-05' })),
+    )
+  })
+
+  it('וגם מעבר שנה', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'd-year'),
+        entry({ month: '2026-12', date: '2027-01-05' })),
+    )
+  })
+
+  it('אותו חודש ממשיך לעבוד', async () => {
+    await assertSucceeds(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'd-same'),
+        entry({ month: '2026-11', date: '2026-11-20' })),
+    )
+  })
+
+  // שני חודשים משם זו טעות ולא מחזור
+  it('חודשיים קדימה נדחה', async () => {
+    await assertFails(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'd-far'),
+        entry({ month: '2026-11', date: '2027-01-05' })),
+    )
+  })
+
+  it('וגם תאריך שקודם לחודש', async () => {
+    await assertFails(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'd-back'),
+        entry({ month: '2026-12', date: '2026-11-20' })),
+    )
+  })
+
+  it('וגם דצמבר אל ינואר של אותה שנה', async () => {
+    await assertFails(
+      setDoc(doc(as(OWNER), 'budgets', BUDGET, 'entries', 'd-wrap'),
+        entry({ month: '2026-12', date: '2026-01-05' })),
     )
   })
 })

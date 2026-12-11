@@ -4,7 +4,7 @@ import {
 import { db } from './firebase'
 import { entryRef, entryId } from './paths'
 import { stableTail } from './importEntries'
-import { CATEGORIES, monthOfDate, todayDate } from './model'
+import { CATEGORIES, billingMonthOfDate, todayDate } from './model'
 import { MAX_GROUP_LENGTH, normalizeGroup } from './groups'
 import { parseCapture } from './capture'
 
@@ -101,9 +101,13 @@ export function watchInbox(budgetId, onItems, onError) {
  *
  * החודש נגזר מתאריך ההוצאה ולא מהחודש שפתוח על המסך: אישור ב-2
  * בחודש של קנייה מה-30 שייך לחודש שבו היא קרתה.
+ *
+ * ולפי מחזור החיוב ולא לפי הלוח. עם חיוב ב-10, קנייה מה-5 בדצמבר
+ * שייכת למחזור נובמבר, כי הוא רץ עד 10.12. בלי זה הוצאות שנקלטו
+ * בתחילת החודש נפלו למסך של החודש הבא.
  */
-export function approveCapture({ budgetId, uid, item, category, groupKey }) {
-  const month = monthOfDate(item.date)
+export function approveCapture({ budgetId, uid, item, category, groupKey, billingDay }) {
+  const month = billingMonthOfDate(item.date, billingDay)
   // מחרוזת ריקה אינה "לא נאמר" אלא "בפני עצמה". רק היעדר ערך נופל
   // חזרה לקבוצה שנוחשה, אחרת ניתוק מקבוצה היה מתעלם מעצמו
   const group = normalizeGroup(groupKey === undefined ? (item.groupKey || '') : groupKey)

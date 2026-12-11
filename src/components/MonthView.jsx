@@ -269,7 +269,7 @@ export default function MonthView({ budgetId, budget, uid, nudge, capture, onBac
               items={inbox}
               groups={attachable}
               onApprove={(item, category, groupKey) =>
-                approveCapture({ budgetId, uid, item, category, groupKey })}
+                approveCapture({ budgetId, uid, item, category, groupKey, billingDay })}
               onDismiss={(item) => dismissCapture(budgetId, item.id)}
             />
 
