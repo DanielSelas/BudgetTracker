@@ -2,11 +2,16 @@ import { useEffect, useMemo, useState } from 'react'
 import { onSnapshot, query, where } from 'firebase/firestore'
 import { entriesRef } from '../lib/paths'
 import { useRetry } from './useRetry'
-import { monthKey, planFor, shiftMonth, summarizeMonth } from '../lib/model'
+import { activeMonth, planFor, shiftMonth, summarizeMonth } from '../lib/model'
 
-/** רשימת מפתחות החודשים מהישן לחדש, מסתיימת בחודש הנוכחי. */
-export function recentMonths(count) {
-  const current = monthKey()
+/**
+ * רשימת מפתחות החודשים מהישן לחדש, מסתיימת במחזור שרץ.
+ *
+ * בלי מועד החיוב החלון היה נגרר קדימה בתחילת החודש, ואז הגרף הציג
+ * עמודה ריקה של חודש שעוד לא התחיל ואיבד את הישן ביותר במקומה.
+ */
+export function recentMonths(count, billingDay) {
+  const current = activeMonth(billingDay)
   return Array.from({ length: count }, (_, index) => shiftMonth(current, index - count + 1))
 }
 
@@ -15,7 +20,8 @@ export function recentMonths(count) {
  * הסינון הוא טווח על מחרוזת החודש, שמסודרת לקסיקוגרפית בדיוק כמו כרונולוגית.
  */
 export function useHistory(budgetId, monthCount = 6, budget = null) {
-  const months = useMemo(() => recentMonths(monthCount), [monthCount])
+  const billingDay = budget?.billingDay
+  const months = useMemo(() => recentMonths(monthCount, billingDay), [monthCount, billingDay])
   const [entries, setEntries] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)

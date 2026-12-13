@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   BUDGET_GROUP_RATIOS, PLAN_HISTORY_MAX, PLAN_START, calcBaseAmount, monthKey,
   nextPlanHistory, normalizeRatios, planFor, summarizeMonth,
@@ -160,6 +160,35 @@ describe('recentMonths', () => {
     expect(months.at(-1)).toBe(monthKey())
     for (let i = 1; i < months.length; i += 1) {
       expect(months[i] > months[i - 1]).toBe(true)
+    }
+  })
+
+  /**
+   * לפני יום החיוב החלון היה נגרר קדימה: עמודה ריקה של חודש שעוד לא
+   * התחיל, והישן ביותר נושר במקומה
+   */
+  it('מסתיים במחזור שרץ ולא בחודש שבלוח', async () => {
+    const { recentMonths } = await import('../src/hooks/useHistory')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T09:00:00'))
+    try {
+      expect(recentMonths(6, 10)).toEqual([
+        '2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11',
+      ])
+      expect(recentMonths(6).at(-1)).toBe('2026-12')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ומיום החיוב ואילך בחודש החדש', async () => {
+    const { recentMonths } = await import('../src/hooks/useHistory')
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-10T09:00:00'))
+    try {
+      expect(recentMonths(6, 10).at(-1)).toBe('2026-12')
+    } finally {
+      vi.useRealTimers()
     }
   })
 })

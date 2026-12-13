@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useHistory } from '../hooks/useHistory'
 import MonthBreakdown from './MonthBreakdown'
-import { CATEGORIES, monthKey } from '../lib/model'
+import { CATEGORIES, activeMonth } from '../lib/model'
 
 const GROUPS = [
   { group: 'fixed', label: CATEGORIES.fixed.label, category: 'fixed', target: 50 },
@@ -17,7 +17,9 @@ const BAR_HEIGHT = 160
 export default function HistoryView({ budgetId, budget = null }) {
   const { entries, series, loading, error, hasData } = useHistory(budgetId, 6, budget)
   const [opened, setOpened] = useState('')
-  const current = monthKey()
+  // אותו חישוב כמו החלון עצמו: הדגשה על חודש שאינו המחזור שרץ
+  // אומרת לקורא שהוא נמצא במקום אחר ממה שמסך החודש מראה לו
+  const current = activeMonth(budget?.billingDay)
 
   // הגבהים יחסיים לסכום הגדול ביותר שהופיע בטווח, כך שההשוואה בין חודשים נכונה
   const peak = useMemo(
