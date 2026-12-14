@@ -47,3 +47,44 @@ describe('vercel.json', () => {
     expect(pattern.test('/api/capture')).toBe(false)
   })
 })
+
+/**
+ * שרשרת האימות של firebase-admin, שנשברה רק אצל וורסל.
+ *
+ * `firebase-admin/auth` מגיע ל-`jwks-rsa`, שעושה `require('jose')`,
+ * ו-jose מגרסה 6 הוא ESM בלבד. מקומית זה עבר כי שם המודול נטען כ-ESM
+ * אמיתי, ואצל וורסל הפונקציה נקראת כ-CommonJS וקרסה בטעינה עצמה,
+ * לפני שורת קוד אחת שלנו. התוצאה הייתה 500 במקום 503, גם על GET.
+ *
+ * לכן jose נעול ל-5 ב-overrides, שבו המודול נטען גם כ-CommonJS.
+ *
+ * הבדיקה אינה משחזרת את הקריסה, ואי אפשר לשחזר אותה כאן: הרצת
+ * הבדיקות מקומית היא על Node 26, שמתיר require של ESM, ולכן גם jose 6
+ * עובר בה. הכשל קיים רק על Node 22, שזה מה שרץ אצל וורסל וב-CI.
+ * לכן נבדקת הגרסה שנפתרה בפועל, שהיא הדבר היחיד שנכון בכל סביבה.
+ */
+describe('firebase-admin/auth נטען גם כ-CommonJS', () => {
+  it('הגרסה שנפתרה היא 5 ולא 6', async () => {
+    const { createRequire } = await import('node:module')
+    const { resolve } = await import('node:path')
+    // דרך jwks-rsa עצמו: jose אינו בהכרח ב-node_modules העליון
+    const from = createRequire(resolve('node_modules/jwks-rsa/src/utils.js'))
+    const jose = JSON.parse(readFileSync(from.resolve('jose/package.json'), 'utf8'))
+    expect(Number(jose.version.split('.')[0])).toBe(5)
+  })
+
+  it('והנעילה עצמה קיימת, אחרת jose יחזור ל-6 בהתקנה הבאה', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+    expect(pkg.overrides?.jose).toBeTruthy()
+  })
+
+  it('ושתי הפונקציות ש-jwks-rsa צורך קיימות בה', async () => {
+    const { createRequire } = await import('node:module')
+    const { resolve } = await import('node:path')
+    // נתיב מוחלט ולא import.meta.url: תחת jsdom הוא כתובת http
+    const from = createRequire(resolve('node_modules/jwks-rsa/src/utils.js'))
+    const jose = from('jose')
+    expect(typeof jose.importJWK).toBe('function')
+    expect(typeof jose.exportSPKI).toBe('function')
+  })
+})
