@@ -22,6 +22,9 @@ export default function InboxCard({ items = [], groups = [], onApprove, onDismis
   const [picked, setPicked] = useState({})
   const [attached, setAttached] = useState({})
   const [busy, setBusy] = useState('')
+  // כשל כתיבה היה נבלע: הלחיצה לא עשתה כלום, השורה נשארה בתיבה, ולא
+  // נאמר דבר. כלל בשרת שלא נפרס נראה בדיוק כמו כפתור מקולקל
+  const [failed, setFailed] = useState('')
 
   if (items.length === 0) return null
 
@@ -37,14 +40,31 @@ export default function InboxCard({ items = [], groups = [], onApprove, onDismis
     return group?.category || item.suggestedCategory || ''
   }
 
+  // הקוד של Firestore נאמר ולא רק הטקסט: permission-denied אומר
+  // שהכללים דחו, ו-unavailable אומר שאין רשת, ואלה שתי תקלות שונות
+  const reason = (failure) => failure?.code || failure?.message || 'unknown'
+
   async function approve(item) {
     const category = categoryOf(item)
     if (!category || busy) return
     setBusy(item.id)
+    setFailed('')
     try {
       await onApprove(item, category, groupOf(item))
+    } catch (failure) {
+      setFailed(`האישור של "${item.name}" נכשל: ${reason(failure)}`)
     } finally {
       setBusy('')
+    }
+  }
+
+  async function dismiss(item) {
+    if (busy) return
+    setFailed('')
+    try {
+      await onDismiss(item)
+    } catch (failure) {
+      setFailed(`ההתעלמות מ"${item.name}" נכשלה: ${reason(failure)}`)
     }
   }
 
@@ -139,7 +159,7 @@ export default function InboxCard({ items = [], groups = [], onApprove, onDismis
                   type="button"
                   className="btn-text danger-text"
                   disabled={Boolean(busy)}
-                  onClick={() => onDismiss(item)}
+                  onClick={() => dismiss(item)}
                 >
                   התעלמות
                 </button>
@@ -156,12 +176,20 @@ export default function InboxCard({ items = [], groups = [], onApprove, onDismis
           disabled={Boolean(busy)}
           onClick={async () => {
             setBusy('all')
+            setFailed('')
+            // בזו אחר זו ולא במקביל: כל אישור הוא כתיבה אטומית משלו,
+            // וכשל באמצע משאיר את מה שלא אושר בתיבה. לכן נאמר כמה כן
+            // עברו, אחרת אי אפשר לדעת איפה זה נעצר
+            let done = 0
             try {
-              // בזו אחר זו ולא במקביל: כל אישור הוא כתיבה אטומית
-              // משלו, וכשל באמצע משאיר את מה שלא אושר בתיבה
               for (const item of ready) {
                 await onApprove(item, categoryOf(item), groupOf(item))
+                done += 1
               }
+            } catch (failure) {
+              setFailed(done === 0
+                ? `האישור נכשל: ${reason(failure)}`
+                : `עברו ${done} מתוך ${ready.length}, ואז נכשל: ${reason(failure)}`)
             } finally {
               setBusy('')
             }
@@ -170,6 +198,8 @@ export default function InboxCard({ items = [], groups = [], onApprove, onDismis
           אישור {ready.length} השורות שסווגו
         </button>
       )}
+
+      {failed && <p className="notice block" role="alert">{failed}</p>}
 
       <p className="hint">
         מה שנקלט מהקיצור בטלפון ממתין כאן ואינו נספר בתקציב עד האישור.

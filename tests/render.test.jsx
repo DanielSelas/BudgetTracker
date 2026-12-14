@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render } from '@testing-library/react'
+import { cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 
 /**
  * בדיקות רינדור. הבדיקות האחרות מכסות לוגיקה וכללי אבטחה, ולכן משתנה
@@ -539,6 +539,48 @@ describe('דרכי כניסה למסכי התקציב', () => {
  * המסך הראשון שרואים. עם חיוב ב-10, ב-5 בדצמבר עדיין מסיימים את
  * נובמבר, והכרטיס הראה "נשאר בדצמבר" עם המספרים של חודש ריק
  */
+/**
+ * כשל כתיבה היה נבלע כאן: הלחיצה לא עשתה כלום והשורה נשארה בתיבה,
+ * וכך נראה גם כלל בשרת שלא נפרס
+ */
+describe('כרטיס ההוצאות הממתינות אומר כשהכתיבה נכשלה', () => {
+  const waiting = [{ id: 'c1', name: 'סופר', amount: 120, date: '2026-12-05', suggestedCategory: 'leisure' }]
+
+  const denied = () => {
+    const failure = new Error('Missing or insufficient permissions')
+    failure.code = 'permission-denied'
+    return Promise.reject(failure)
+  }
+
+  it('אישור שנדחה מציג את הקוד של Firestore', async () => {
+    const { default: InboxCard } = await import('../src/components/InboxCard')
+    const { container, getByText } = render(
+      <InboxCard items={waiting} onApprove={denied} onDismiss={() => {}} />,
+    )
+    fireEvent.click(getByText(/^אישור/))
+    await waitFor(() => expect(container.textContent).toContain('permission-denied'))
+    expect(container.querySelector('[role="alert"]')).toBeTruthy()
+  })
+
+  it('והתעלמות שנכשלה נאמרת גם היא', async () => {
+    const { default: InboxCard } = await import('../src/components/InboxCard')
+    const { container, getByText } = render(
+      <InboxCard items={waiting} onApprove={() => {}} onDismiss={denied} />,
+    )
+    fireEvent.click(getByText('התעלמות'))
+    await waitFor(() => expect(container.textContent).toContain('permission-denied'))
+  })
+
+  it('אישור מוצלח אינו מציג דבר', async () => {
+    const { default: InboxCard } = await import('../src/components/InboxCard')
+    const { container, getByText } = render(
+      <InboxCard items={waiting} onApprove={() => Promise.resolve()} onDismiss={() => {}} />,
+    )
+    fireEvent.click(getByText(/^אישור/))
+    await waitFor(() => expect(container.querySelector('[role="alert"]')).toBeNull())
+  })
+})
+
 describe('החודש שמוצג לפי מחזור החיוב', () => {
   const inDecember = (iso) => {
     vi.useFakeTimers()

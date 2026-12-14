@@ -1,0 +1,62 @@
+name: בדיקות
+
+# על כל דחיפה ועל כל בקשת משיכה. הבדיקות רצו עד עכשיו רק במחשב של
+# מי שכתב את הקוד, כך שדחיפה ששוברת את main הגיעה לוורסל בלי שאיש
+# עצר אותה.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+# דחיפה חדשה מבטלת ריצה קודמת על אותו ענף: התשובה שמעניינת היא על
+# הקוד האחרון, ושתי ריצות במקביל רק מאטות אותה
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: בדיקות ובנייה
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: לינט
+        run: npx oxlint src/ tests/ scripts/ api/
+
+      - name: בדיקות
+        run: npm test
+
+      # הבנייה היא בדיקה בפני עצמה: ייבוא שבור או נכס חסר עוברים
+      # את הבדיקות ונופלים רק אצל וורסל
+      - name: בנייה
+        run: npm run build
+
+  rules:
+    name: בדיקות הכללים
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # הכללים הם שכבת האכיפה היחידה, ולכן זו המשימה שהכי חשוב
+      # שתיכשל בקול. ה-CLI אינו תלות של הפרויקט אלא כלי מקומי,
+      # ולכן מותקן כאן ונעול לגרסה ראשית אחת
+      - name: התקנת firebase-tools
+        run: npm i -g firebase-tools@15
+
+      - name: בדיקות הכללים מול האמולטור
+        run: npm run test:rules
