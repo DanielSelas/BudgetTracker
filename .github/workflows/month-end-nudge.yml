@@ -12,6 +12,12 @@ on:
         type: boolean
         default: false
 
+# קריאה בלבד. המשימה מושכת את הקוד ושולחת התראות, והיא אינה כותבת
+# דבר למאגר. האסימון של Actions מקבל ברירת מחדל רחבה יותר, וצמצומו
+# כאן פירושו שבאג בתלות אינו באג עם הרשאת כתיבה
+permissions:
+  contents: read
+
 jobs:
   nudge:
     runs-on: ubuntu-latest
