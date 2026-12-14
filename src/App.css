@@ -43,10 +43,14 @@
   color: var(--color-neutral-600);
 }
 
+/* pretty ולא ניסוח מחדש: מילה בודדת בשורה האחרונה היא תוצאה של
+   רוחב המסך ולא של הטקסט, ולכן היא חוזרת בכל מכשיר אחר ובכל עריכה
+   עתידית של אותו משפט */
 .hint {
   margin: 0;
   font-size: 13px;
   color: var(--color-neutral-700);
+  text-wrap: pretty;
 }
 
 .center { text-align: center; }
@@ -172,7 +176,10 @@ button:disabled {
   transition: border-color 180ms var(--ease-soft);
 }
 
-.input::placeholder { color: var(--color-neutral-500); }
+/* על כל שדה ולא לפי מחלקה: שדה שנשכח נופל לברירת המחדל של הדפדפן,
+   שהיא 3.7:1, ואז הטקסט החיוור ביותר במסך הוא דווקא זה שלא עוצב */
+input::placeholder,
+textarea::placeholder { color: var(--color-placeholder); }
 .input:hover { border-color: var(--color-neutral-400); }
 .input:focus { border-color: var(--color-neutral-900); }
 
@@ -1492,7 +1499,6 @@ button:disabled {
 
 .impact-line.danger { color: var(--color-danger); }
 
-.amount-input::placeholder { color: var(--color-neutral-500); }
 .amount-input::-webkit-outer-spin-button,
 .amount-input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 

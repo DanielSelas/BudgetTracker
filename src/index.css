@@ -36,6 +36,10 @@
   --color-neutral-300: #e0e0dc;
   --color-neutral-400: #c2c2bc;
   --color-neutral-500: #7a7a73;
+  /* טקסט מציין בשדה. neutral-500 נותן 4.32:1 ונופל מתחת ל-4.5 של
+     WCAG AA. נמדד מול רקע הדף ולא מול לבן, כי שדה הסכום במגירה יושב
+     עליו, וזה המקרה הגרוע מבין השניים: 4.53 שם ו-4.99 על לבן */
+  --color-placeholder: #707069;
   --color-neutral-600: #63635b;
   --color-neutral-700: #4e4e48;
   --color-neutral-800: #33332e;
@@ -169,6 +173,8 @@
     --color-neutral-300: #303338;
     --color-neutral-400: #474b52;
     --color-neutral-500: #7b8188;
+    /* אותו חשבון בדיוק מול הרקע הכהה: 4.33:1 נופל, וזה המינימום שעובר */
+    --color-placeholder: #7f858c;
     --color-neutral-600: #a3a9b0;
     --color-neutral-700: #c8cdd3;
     --color-neutral-800: #e4e8ec;
@@ -187,7 +193,10 @@
     --color-accent-2-100: #0f2a1f;
     --color-accent-2-200: #15402f;
     --color-accent-2-300: #1d5c43;
-    --color-accent-2-400: #2f8a63;
+    /* נושא את האות על עיגול החבר, ולכן הוא נמדד מול הדיו הבהיר ולא
+       מול הרקע: ב-#2f8a63 זה היה 3.92:1, ושום צבע טקסט לא היה מציל
+       אותו כי הירוק הזה יושב בדיוק באמצע. לכן הרקע מכהה ולא הטקסט */
+    --color-accent-2-400: #287f5c;
     --color-accent-2-500: #4aa87c;
     --color-accent-2-600: #6cbd95;
     --color-accent-2-700: #8fd1ae;

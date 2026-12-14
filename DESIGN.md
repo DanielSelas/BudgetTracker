@@ -12,6 +12,7 @@ colors:
   stone-300: "#e0e0dc"
   stone-400: "#c2c2bc"
   stone-500: "#7a7a73"
+  placeholder: "#707069"
   stone-600: "#63635b"
   stone-700: "#4e4e48"
   stone-800: "#33332e"
@@ -199,7 +200,14 @@ Ink on paper, and five hues that are the only colour in the room.
   bar, the empty track of a progress bar.
 - **Stone 300** (`#e0e0dc`, dark `#303338`): the hairline. This is the colour
   that draws every card edge.
-- **Stone 500** (`#7a7a73`, dark `#7b8188`): placeholders and the fallback dot.
+- **Stone 500** (`#7a7a73`, dark `#7b8188`): the fallback dot. It no longer
+  carries placeholders: on the page it gave 4.32:1, under WCAG AA.
+- **Placeholder** (`#707069`, dark `#7f858c`): the only job of this step is
+  placeholder text. It is measured against the page rather than against paper,
+  because the amount field in a sheet sits on the page: 4.53:1 there and 4.99:1
+  on a card. Applied to every `input` and `textarea`, not to a class, so a field
+  that is missed falls back to a passing colour rather than to the browser's own
+  `#757575`, which is 3.7:1.
 - **Stone 600** (`#63635b`, dark `#a3a9b0`): all secondary text and captions.
   5.5:1 on the page and 6.1:1 on a card. The previous system used `#82796a` here
   at 3.6:1, failing AA in 25 places.
@@ -331,6 +339,13 @@ One tight form language. `--radius-card: 14px` on cards and the top of a sheet,
 is a 58px square with an 18px radius. The only true circles left are the avatar
 and the month arrows, where a circle is the shape of the thing itself.
 
+An avatar carries one letter on a tinted circle, in six tones. Each tone is a
+pair, not a background: `a1`-`a3` are light ink on a deep fill, `a4`-`a6` dark
+ink on a pale one. The dark scheme reverses which is which, so a tone has to be
+measured in both. `a5` was the one that broke, at 3.92:1 in the dark scheme, and
+no ink colour could save it, because its green sat at the midpoint where both
+white and black fall short. The fill moved instead, to `#287f5c`.
+
 Borders beyond the hairline are rare: the divider between rows
 (`color-mix(in srgb, #121211 12%, transparent)`), a dashed outline on the "new
 budget" affordance, and a 3px `border-inline-start` marking an unusual charge,
@@ -364,7 +379,7 @@ which is a state marker and the only side accent in the system.
   `direction: rtl`, caret in `stone-900`, spinners removed. The hero of the entry
   sheet, not a field in a form.
 - **Text field:** a labelled stack with a 6px gap.
-- **Placeholder:** `stone-500`.
+- **Placeholder:** `placeholder`.
 
 ### Navigation
 - **Bottom bar:** a floating 8px bar, `stone-200`, 4px padding, the floating
