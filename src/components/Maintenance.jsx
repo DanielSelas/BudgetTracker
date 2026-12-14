@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Rekey from './Rekey'
 import Cleanup from './Cleanup'
 import Refile from './Refile'
+import ChatAllowlist from './ChatAllowlist'
 import { useAuth } from '../context/AuthContext'
 import { useBudget } from '../context/BudgetContext'
 import { backupAll } from '../lib/rekey'
@@ -100,6 +101,9 @@ export default function Maintenance() {
 
               {error && <p className="notice block" role="alert">{error}</p>}
             </section>
+
+            {/* קריאה בלבד, ולכן לפני כל מה שכותב */}
+            <ChatAllowlist budgets={budgets} />
 
             {/* לפני הניקוי: שיוך מחדש מזיז רשומות, וניקוי מוחק אותן.
                 מי שמוחק קודם כבר אין לו מה להזיז */}

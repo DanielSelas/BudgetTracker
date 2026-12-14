@@ -2989,3 +2989,29 @@ input[type='file'] {
   font-weight: 500;
   color: var(--color-danger);
 }
+
+/* מזהי החשבונות ליועץ. uid הוא מחרוזת ארוכה ובלתי קריאה, ולכן הוא
+   יושב מתחת לשם ולא לצדו, ונשבר במקום לגלוש מהמסך */
+.uid-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.uid-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.uid-list code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--color-neutral-200);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

@@ -543,6 +543,43 @@ describe('דרכי כניסה למסכי התקציב', () => {
  * כשל כתיבה היה נבלע כאן: הלחיצה לא עשתה כלום והשורה נשארה בתיבה,
  * וכך נראה גם כלל בשרת שלא נפרס
  */
+/**
+ * אין מסך אחר שמראה uid, והיועץ סגור לרשימה שלהם
+ */
+describe('מזהי החשבונות ליועץ', () => {
+  const withMembers = [{
+    id: 'b1',
+    name: 'משק הבית',
+    members: [
+      { uid: 'u1', displayName: 'דניאל' },
+      { uid: 'u2', displayName: 'בן' },
+    ],
+  }]
+
+  it('מציג כל חבר עם המזהה שלו, ושורה מוכנה להעתקה', async () => {
+    const { default: ChatAllowlist } = await import('../src/components/ChatAllowlist')
+    const { container } = render(<ChatAllowlist budgets={withMembers} />)
+    expect(container.textContent).toContain('דניאל')
+    expect(container.textContent).toContain('u1')
+    expect(container.querySelector('textarea').value).toBe('u1,u2')
+  })
+
+  it('חבר שמופיע בשני תקציבים נספר פעם אחת', async () => {
+    const { default: ChatAllowlist } = await import('../src/components/ChatAllowlist')
+    const { container } = render(
+      <ChatAllowlist budgets={[...withMembers, { id: 'b2', members: [{ uid: 'u2' }] }]} />,
+    )
+    expect(container.querySelector('textarea').value).toBe('u1,u2')
+  })
+
+  it('ותקציב שחבריו עוד לא נטענו אומר זאת במקום לשקר', async () => {
+    const { default: ChatAllowlist } = await import('../src/components/ChatAllowlist')
+    const { container } = render(<ChatAllowlist budgets={[{ id: 'b1', members: null }]} />)
+    expect(container.textContent).toContain('טוען')
+    expect(container.querySelector('textarea')).toBeNull()
+  })
+})
+
 describe('כרטיס ההוצאות הממתינות אומר כשהכתיבה נכשלה', () => {
   const waiting = [{ id: 'c1', name: 'סופר', amount: 120, date: '2026-12-05', suggestedCategory: 'leisure' }]
 
